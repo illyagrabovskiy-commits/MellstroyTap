@@ -1,0 +1,76 @@
+name: Build BrawlTap IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Theos
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git make curl xz-utils python3 python3-pip unzip
+          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
+          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
+
+      - name: Install toolchain
+        run: |
+          URL=$(curl -s https://api.github.com/repos/MuzahidGithub/theos-ios-toolchain-linux/releases/latest | grep -o 'https://[^"]*linux-x86_64.tar.xz' | head -1)
+          curl -L "$URL" -o toolchain.tar.xz
+          tar -xf toolchain.tar.xz
+          mkdir -p "$HOME/theos/toolchain"
+          DIR=$(find "$PWD" -path "*/linux/iphone/bin/clang" -type f | head -1)
+          LINUX=$(dirname "$(dirname "$(dirname "$DIR")")")
+          rm -rf "$HOME/theos/toolchain/linux"
+          mv "$LINUX" "$HOME/theos/toolchain/linux"
+
+      - name: Install SDK
+        run: |
+          git clone --depth=1 https://github.com/theos/sdks.git "$HOME/sdks-tmp"
+          mkdir -p "$HOME/theos/sdks"
+          cp -R "$HOME"/sdks-tmp/*.sdk "$HOME/theos/sdks/"
+
+      - name: Build tweak
+        run: make
+
+      - name: Download IPA
+        run: |
+          curl -L "https://www.dropbox.com/scl/fi/0gdnnrdh9ogsa9pbi7kw9/com.supercell.laser_v70.888_und3fined.ipa?rlkey=9ap5s8xzbp8a6urytj15x7bot&st=l0mug2u9&dl=1" -o game.ipa
+
+      - name: Inject dylib
+        run: |
+          pip3 install lief
+          DYLIB=$(find .theos -name "BrawlTap.dylib" -type f | head -1)
+          unzip -q game.ipa -d ipa
+          APP=$(find ipa/Payload -maxdepth 1 -name "*.app" -type d | head -1)
+          BIN="$APP/$(basename "$APP" .app)"
+          cp "$DYLIB" "$APP/BrawlTap.dylib"
+          python3 - <<'PY'
+import lief, glob, os
+app = glob.glob("ipa/Payload/*.app")[0]
+binary = os.path.join(app, os.path.basename(app)[:-4])
+fat = lief.MachO.parse(binary)
+if fat:
+    for b in fat:
+        b.add_library("BrawlTap.dylib")
+    fat.write(binary)
+else:
+    m = lief.parse(binary)
+    m.add_library("BrawlTap.dylib")
+    m.write(binary)
+PY
+          LDID=$(find "$HOME/theos/toolchain" -name ldid -type f | head -1)
+          chmod +x "$LDID"
+          "$LDID" -S "$APP/BrawlTap.dylib" || true
+          "$LDID" -S "$BIN"
+          (cd ipa && zip -qr ../BrawlTap.ipa Payload)
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: BrawlTap-ipa
+          path: BrawlTap.ipa
