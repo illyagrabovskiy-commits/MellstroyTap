@@ -49,20 +49,7 @@ jobs:
           APP=$(find ipa/Payload -maxdepth 1 -name "*.app" -type d | head -1)
           BIN="$APP/$(basename "$APP" .app)"
           cp "$DYLIB" "$APP/BrawlTap.dylib"
-          python3 - <<'PY'
-import lief, glob, os
-app = glob.glob("ipa/Payload/*.app")[0]
-binary = os.path.join(app, os.path.basename(app)[:-4])
-fat = lief.MachO.parse(binary)
-if fat:
-    for b in fat:
-        b.add_library("BrawlTap.dylib")
-    fat.write(binary)
-else:
-    m = lief.parse(binary)
-    m.add_library("BrawlTap.dylib")
-    m.write(binary)
-PY
+          python3 inject.py
           LDID=$(find "$HOME/theos/toolchain" -name ldid -type f | head -1)
           chmod +x "$LDID"
           "$LDID" -S "$APP/BrawlTap.dylib" || true
