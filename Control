@@ -1,0 +1,9 @@
+Package: com.subotap.brawltap
+Name: BrawlTap
+Version: 1.0
+Architecture: iphoneos-arm64
+Description: BrawlTap
+Maintainer: LO
+Author: LO
+Section: Tweaks
+Depends: mobilesubstrate
