@@ -39,15 +39,16 @@ jobs:
 
       - name: Download IPA
         run: |
-          curl -L "https://www.dropbox.com/scl/fi/0gdnnrdh9ogsa9pbi7kw9/com.supercell.laser_v70.888_und3fined.ipa?rlkey=9ap5s8xzbp8a6urytj15x7bot&st=l0mug2u9&dl=1" -o game.ipa
+          curl -L "https://www.dropbox.com/scl/fi/qcqaorkn1lt4vr7g1fk1p/TaleStars_v12.1.ipa?rlkey=k2gh8nilnqowi7vk3y8mdssq4&st=zayuglyw&dl=1" -o game.ipa
 
-      - name: Inject dylib
+      - name: Clean + Inject
         run: |
           pip3 install lief
           DYLIB=$(find .theos -name "BrawlTap.dylib" -type f | head -1)
           unzip -q game.ipa -d ipa
           APP=$(find ipa/Payload -maxdepth 1 -name "*.app" -type d | head -1)
           BIN="$APP/$(basename "$APP" .app)"
+          python3 clean.py
           cp "$DYLIB" "$APP/Frameworks/BrawlTap.dylib"
           python3 inject.py
           LDID=$(find "$HOME/theos/toolchain" -name ldid -type f | head -1)
