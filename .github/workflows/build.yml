@@ -1,4 +1,4 @@
-name: Build BrawlTap IPA
+name: Add Frida Listen Config
 
 on:
   push:
@@ -10,52 +10,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Theos
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y git make curl xz-utils python3 python3-pip unzip
-          git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
-          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
-
-      - name: Install toolchain
-        run: |
-          URL=$(curl -s https://api.github.com/repos/MuzahidGithub/theos-ios-toolchain-linux/releases/latest | grep -o 'https://[^"]*linux-x86_64.tar.xz' | head -1)
-          curl -L "$URL" -o toolchain.tar.xz
-          tar -xf toolchain.tar.xz
-          mkdir -p "$HOME/theos/toolchain"
-          DIR=$(find "$PWD" -path "*/linux/iphone/bin/clang" -type f | head -1)
-          LINUX=$(dirname "$(dirname "$(dirname "$DIR")")")
-          rm -rf "$HOME/theos/toolchain/linux"
-          mv "$LINUX" "$HOME/theos/toolchain/linux"
-
-      - name: Install SDK
-        run: |
-          git clone --depth=1 https://github.com/theos/sdks.git "$HOME/sdks-tmp"
-          mkdir -p "$HOME/theos/sdks"
-          cp -R "$HOME"/sdks-tmp/*.sdk "$HOME/theos/sdks/"
-
-      - name: Build tweak
-        run: make
-
       - name: Download IPA
         run: |
           curl -L "https://www.dropbox.com/scl/fi/qcqaorkn1lt4vr7g1fk1p/TaleStars_v12.1.ipa?rlkey=k2gh8nilnqowi7vk3y8mdssq4&st=zayuglyw&dl=1" -o game.ipa
 
-      - name: Inject
+      - name: Add config
         run: |
-          pip3 install lief
-          DYLIB=$(find .theos -name "BrawlTap.dylib" -type f | head -1)
           unzip -q game.ipa -d ipa
           APP=$(find ipa/Payload -maxdepth 1 -name "*.app" -type d | head -1)
-          cp "$DYLIB" "$APP/Frameworks/BrawlTap.dylib"
-          python3 inject.py
-          LDID=$(find "$HOME/theos/toolchain" -name ldid -type f | head -1)
-          chmod +x "$LDID"
-          "$LDID" -S "$APP/Frameworks/BrawlTap.dylib"
-          (cd ipa && zip -qr ../BrawlTap.ipa Payload)
+          CFG='{"interaction":{"type":"listen","address":"0.0.0.0","port":27042}}'
+          printf '%s' "$CFG" > "$APP/frida-gadget.config"
+          printf '%s' "$CFG" > "$APP/FridaGadget.config"
+          printf '%s' "$CFG" > "$APP/Frameworks/Tale.framework/frida-gadget.config" 2>/dev/null || true
+          printf '%s' "$CFG" > "$APP/Frameworks/Tale.framework/FridaGadget.config" 2>/dev/null || true
+          (cd ipa && zip -qr ../TaleStarsListen.ipa Payload)
 
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: BrawlTap-ipa
-          path: BrawlTap.ipa
+          name: TaleStarsListen
+          path: TaleStarsListen.ipa
