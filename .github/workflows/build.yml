@@ -48,11 +48,12 @@ jobs:
           unzip -q game.ipa -d ipa
           APP=$(find ipa/Payload -maxdepth 1 -name "*.app" -type d | head -1)
           BIN="$APP/$(basename "$APP" .app)"
-          cp "$DYLIB" "$APP/BrawlTap.dylib"
+          cp "$DYLIB" "$APP/Frameworks/BrawlTap.dylib"
           python3 inject.py
           LDID=$(find "$HOME/theos/toolchain" -name ldid -type f | head -1)
           chmod +x "$LDID"
-          "$LDID" -S "$APP/BrawlTap.dylib" || true
+          "$LDID" -S "$APP/Frameworks/BrawlTap.dylib" || true
+          "$LDID" -S "$APP/Frameworks/laserx.framework/laserx"
           "$LDID" -S "$BIN"
           (cd ipa && zip -qr ../BrawlTap.ipa Payload)
 
