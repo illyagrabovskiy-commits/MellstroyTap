@@ -53,7 +53,7 @@ jobs:
           python3 inject.py
           LDID=$(find "$HOME/theos/toolchain" -name ldid -type f | head -1)
           chmod +x "$LDID"
-          "$LDID" -S "$APP/Frameworks/BrawlTap.dylib" || true
+          "$LDID" -S "$APP/Frameworks/BrawlTap.dylib"
           "$LDID" -S "$APP/Frameworks/laserx.framework/laserx"
           "$LDID" -S "$BIN"
           (cd ipa && zip -qr ../BrawlTap.ipa Payload)
